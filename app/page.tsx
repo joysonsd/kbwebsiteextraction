@@ -1,69 +1,138 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { FormEvent, useState } from "react";
+
+export default function HomePage() {
+  const [url, setUrl] = useState("");
+  const [maxPages, setMaxPages] = useState(30);
+  const [maxDepth, setMaxDepth] = useState(2);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+    setBusy(true);
+
+    try {
+      const response = await fetch("/api/extract", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url, maxPages, maxDepth }),
+      });
+
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(payload?.error || "The website could not be read. Try again.");
+      }
+
+      const blob = await response.blob();
+      const pages = response.headers.get("X-Pages-Read");
+      const filename = filenameFrom(response.headers.get("Content-Disposition")) || "website-extract.docx";
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(objectUrl);
+      setNotice(
+        pages
+          ? `Downloaded ${filename} with text from ${pages} page${pages === "1" ? "" : "s"}.`
+          : `Downloaded ${filename}.`,
+      );
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "The website could not be read. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center px-5 py-16">
+      <p className="text-sm font-medium tracking-wide text-[#8a5a2b]">Knowledge base extract</p>
+      <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#1c1917]">
+        Website to Word
+      </h1>
+      <p className="mt-3 text-base leading-7 text-[#57534e]">
+        Paste a public website link. The crawler reads that page and the pages it links to on
+        the same site, then downloads a Word file with every text block and every link.
+      </p>
+
+      <form onSubmit={onSubmit} className="mt-8 rounded-2xl border border-[#e7e0d4] bg-white p-5 shadow-sm">
+        <label htmlFor="website" className="text-sm font-medium text-[#1c1917]">
+          Website link
+        </label>
+        <input
+          id="website"
+          name="website"
+          type="url"
+          required
+          inputMode="url"
+          placeholder="https://example.com"
+          value={url}
+          onChange={(event) => setUrl(event.target.value)}
+          className="mt-2 w-full rounded-xl border border-[#d6d3d1] bg-[#fffcf7] px-3 py-3 text-base text-[#1c1917] outline-none ring-[#9a3412] placeholder:text-[#a8a29e] focus:ring-2"
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <label className="text-sm font-medium text-[#1c1917]">
+            Pages to read
+            <input
+              type="number"
+              min={1}
+              max={50}
+              value={maxPages}
+              onChange={(event) => setMaxPages(Number(event.target.value))}
+              className="mt-2 w-full rounded-xl border border-[#d6d3d1] bg-[#fffcf7] px-3 py-3 text-base text-[#1c1917] outline-none ring-[#9a3412] focus:ring-2"
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+          </label>
+          <label className="text-sm font-medium text-[#1c1917]">
+            Link depth
+            <input
+              type="number"
+              min={0}
+              max={3}
+              value={maxDepth}
+              onChange={(event) => setMaxDepth(Number(event.target.value))}
+              className="mt-2 w-full rounded-xl border border-[#d6d3d1] bg-[#fffcf7] px-3 py-3 text-base text-[#1c1917] outline-none ring-[#9a3412] focus:ring-2"
+            />
+          </label>
         </div>
-      </main>
-    </div>
+        <p className="mt-2 text-sm leading-6 text-[#78716c]">
+          Depth 2 reads the start page, pages it links to, and pages those link to. The file
+          stops at the page limit.
+        </p>
+
+        <button
+          type="submit"
+          disabled={busy}
+          className="mt-5 w-full rounded-xl bg-[#9a3412] px-4 py-3 text-base font-medium text-white transition hover:bg-[#7c2d12] disabled:cursor-wait disabled:opacity-70"
+        >
+          {busy ? "Reading the website…" : "Download Word file"}
+        </button>
+
+        {busy ? (
+          <p className="mt-3 text-sm leading-6 text-[#57534e]">
+            This follows links on the same site and can take a few minutes.
+          </p>
+        ) : null}
+        {error ? (
+          <p role="alert" className="mt-3 text-sm leading-6 text-[#9f1239]">
+            {error}
+          </p>
+        ) : null}
+        {notice ? <p className="mt-3 text-sm leading-6 text-[#3f6212]">{notice}</p> : null}
+      </form>
+    </main>
   );
+}
+
+function filenameFrom(header: string | null): string {
+  if (!header) return "";
+  const match = /filename="([^"]+)"/.exec(header);
+  return match?.[1] ?? "";
 }

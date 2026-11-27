@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local crawler
+.venv/
+.playwright-browsers/
+__pycache__/
+*.py[cod]
