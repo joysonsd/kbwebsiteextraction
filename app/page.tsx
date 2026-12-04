@@ -112,7 +112,7 @@ export default function HomePage() {
           disabled={busy}
           className="mt-5 w-full rounded-xl bg-[#9a3412] px-4 py-3 text-base font-medium text-white transition hover:bg-[#7c2d12] disabled:cursor-wait disabled:opacity-70"
         >
-          {busy ? "Reading the website…" : "Download Word file"}
+          {busy ? "Reading the website…" : "Download Word docx file"}
         </button>
 
         {busy ? (
